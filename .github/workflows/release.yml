@@ -1,0 +1,46 @@
+name: Build and Release Windows Executable
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build executable with PyInstaller
+        run: |
+          pyinstaller --onefile --noconsole -n LAZ_LAS_Converter app/main.py
+
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Path dist\LAZ_LAS_Converter.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  LAZ_LAS_Converter.exe" | Out-File -FilePath dist\LAZ_LAS_Converter.exe.sha256 -Encoding ascii
+
+      - name: Upload Release Assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/LAZ_LAS_Converter.exe
+            dist/LAZ_LAS_Converter.exe.sha256
+          generate_release_notes: true
